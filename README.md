@@ -8,3 +8,5 @@ https://jncollegeonline.co.in/attendence/classnotes/files/1626531822.pdf
 https://exampapers.must.ac.ke/wp-content/uploads/2021/06/SMS-3251-Time-series-Analysis-I.pdf
 https://manifestedpublishers.com/cloud/files/60db20d6-5e27-4b31-8ee8-b782949aa535.pdf
 https://www.geeksforgeeks.org/machine-learning/time-series-forecasting-as-supervised-learning/
+https://onlinecourses.nptel.ac.in/e-learning/preview/noc25_cs71
+https://onlinecourses.nptel.ac.in/e-learning/preview/noc24_ch03
