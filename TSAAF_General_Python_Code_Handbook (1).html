@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>TSAAF General Python Code Handbook</title><style>
+:root{--ink:#17243a;--muted:#5f6e85;--paper:#f4f7fc;--card:#fff;--line:#dce4ef;--blue:#2457d6;--navy:#102342;--pale:#eaf1ff;--green:#e8f7ef;--amber:#fff4dc;--shadow:0 10px 28px #19345b12}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:15.5px/1.65 system-ui,Arial,sans-serif}
+header{background:linear-gradient(125deg,#102342,#2456a5 65%,#1685a2);color:#fff;padding:42px 22px}.wrap{max-width:1120px;margin:auto;padding:0 22px}
+h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.08;margin:12px 0}header p{max-width:900px;color:#e0ebff}.eyebrow{letter-spacing:.15em;text-transform:uppercase;font-size:.74rem;font-weight:800;color:#bcd9ff}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.pill{border:1px solid #ffffff55;border-radius:99px;padding:5px 11px;font-size:.82rem}
+nav{position:sticky;top:0;z-index:8;background:#ffffffed;border-bottom:1px solid var(--line)}nav .wrap{display:flex;gap:6px;overflow:auto;padding-top:9px;padding-bottom:9px}nav a{white-space:nowrap;text-decoration:none;color:#34445e;font-size:.82rem;font-weight:750;padding:7px 9px;border-radius:8px}
+main{padding:25px 0 60px}.section{margin:28px 0 42px;scroll-margin-top:75px}.section h2{font-size:1.6rem;margin:0 0 8px}.lead{color:var(--muted);max-width:950px;margin:0 0 18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:19px;box-shadow:var(--shadow);margin:14px 0}
+.callout{background:var(--pale);border-left:4px solid var(--blue);border-radius:9px;padding:13px 15px;margin:14px 0}.success{background:var(--green);border-left-color:#26965b}.warning{background:var(--amber);border-left-color:#c58a19}
+pre{margin:0;background:#101a2b;color:#e6efff;padding:16px;border-radius:12px;overflow:auto;font:.82rem/1.6 ui-monospace,Consolas,monospace;tab-size:4;white-space:pre}
+.codehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px}.codehead h3{font-size:1rem;margin:0}.copy{border:0;border-radius:8px;background:#eaf0ff;color:#214bb2;padding:7px 11px;font-weight:800;cursor:pointer}
+.note{color:var(--muted);font-size:.88rem;margin:9px 0 0}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f0f4fa}
+footer{background:var(--navy);color:#dce8ff;padding:24px 0}footer p{color:#bdcce6}
+@media(max-width:760px){header{padding:34px 0}.card{padding:15px}th,td{font-size:.82rem;padding:7px}}
+</style></head><body>
+<header><div class="wrap"><div class="eyebrow">TSAAF · General Python reference · Student reading workbook</div><h1>One Python Workflow.<br>Six Time-Series Experiments.</h1><p>A reusable code-reading handbook for Time Series Analysis and Forecasting. Learn to load and inspect data, work with dates, summarize and resample observations, create forecasting features, evaluate models, test stationarity, and smooth noisy series.</p><div class="pills"><span class="pill">Dataset loading</span><span class="pill">Pandas patterns</span><span class="pill">Time-series workflow</span><span class="pill">Forecasting metrics</span><span class="pill">ADF & smoothing</span></div></div></header>
+<nav><div class="wrap"><a href="#roadmap">Roadmap</a><a href="#setup">1 Setup</a><a href="#load">2 Load</a><a href="#inspect">3 Inspect</a><a href="#datetime">4 Dates</a><a href="#plot">5 Plot</a><a href="#pandas">6 Pandas</a><a href="#resample">7 Resample</a><a href="#features">8 Features</a><a href="#models">9 Models</a><a href="#metrics">10 Metrics</a><a href="#adf">11 ADF</a><a href="#ma">12 Moving average</a></div></nav><main class="wrap">
+<section class="section" id="roadmap"><h2>Read the code in this order</h2><p class="lead">The same workflow appears across many TSAAF experiments. Understand the purpose of each stage before memorising syntax.</p><div class="card"><table><thead><tr><th>Stage</th><th>What you do</th><th>Typical tools</th></tr></thead><tbody><tr><td>1. Load</td><td>Read a CSV, URL, or create a practice DataFrame</td><td>read_csv(), DataFrame()</td></tr><tr><td>2. Inspect</td><td>Check rows, shape, types, missing values, duplicates</td><td>head(), info(), isnull(), describe()</td></tr><tr><td>3. Prepare time</td><td>Parse timestamps, sort, set a datetime index</td><td>to_datetime(), set_index()</td></tr><tr><td>4. Explore</td><td>Plot and summarize the series</td><td>plot(), describe()</td></tr><tr><td>5. Transform</td><td>Group, pivot, resample, smooth, create features</td><td>groupby(), pivot_table(), resample(), rolling()</td></tr><tr><td>6. Model/test</td><td>Fit regressors, evaluate predictions, test stationarity</td><td>sklearn, adfuller()</td></tr></tbody></table></div><div class="callout success"><b>Study tip:</b> For every code block, learn its input, operation, and output. Replace example column names with the actual names in your dataset.</div></section>
+<section class="section" id="setup"><h2>1. Start a Python experiment</h2><p class="lead">Common imports and reproducibility tools. Import only what the experiment needs.</p><div class="card"><div class="codehead"><h3>Common imports</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+np.random.seed(42)</code></pre><p class="note">NumPy: numerical arrays; Pandas: tabular/time-indexed data; Matplotlib: plots.</p></div><div class="card"><div class="codehead"><h3>Check package versions</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>print(&#x27;Pandas:&#x27;, pd.__version__)
+print(&#x27;NumPy:&#x27;, np.__version__)
+print(&#x27;Matplotlib:&#x27;, plt.matplotlib.__version__)</code></pre><p class="note">Useful when code behaves differently across lab computers.</p></div></section><section class="section" id="load"><h2>2. Load or create a dataset</h2><p class="lead">Identify whether the source is a CSV file, public URL, or a small generated dataset.</p><div class="card"><div class="codehead"><h3>Read a CSV file</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>df = pd.read_csv(&#x27;your_dataset.csv&#x27;)
+print(df.head())</code></pre><p class="note">Replace the filename with the supplied file name.</p></div><div class="card"><div class="codehead"><h3>Read a CSV from a URL</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>url = &#x27;https://example.com/data.csv&#x27;
+df = pd.read_csv(url)
+print(df.head())</code></pre><p class="note">Use the actual dataset URL supplied by the instructor; this URL is a placeholder.</p></div><div class="card"><div class="codehead"><h3>Create a practice DataFrame</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>data = {
+    &#x27;department&#x27;: [&#x27;CSE&#x27;, &#x27;ECE&#x27;, &#x27;CSE&#x27;, &#x27;ME&#x27;],
+    &#x27;marks&#x27;: [85, 74, 90, 68],
+    &#x27;attendance&#x27;: [92, 81, 95, 75]
+}
+df = pd.DataFrame(data)
+print(df)</code></pre><p class="note">Useful for practising Pandas operations without downloading a dataset.</p></div></section><section class="section" id="inspect"><h2>3. Inspect and understand data</h2><p class="lead">Inspect structure before analysis: rows, columns, types, missing values, duplicates, and summaries.</p><div class="card"><div class="codehead"><h3>Basic inspection</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>print(df.head())
+print(df.shape)
+print(df.columns)
+print(df.dtypes)
+df.info()</code></pre><p class="note">Confirms dataset dimensions and data types.</p></div><div class="card"><div class="codehead"><h3>Missing values and duplicates</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>print(df.isnull().sum())
+print(&#x27;Duplicate rows:&#x27;, df.duplicated().sum())
+# Remove duplicates only when justified
+# df = df.drop_duplicates()</code></pre><p class="note">Do not delete records automatically; first decide whether they are genuine duplicates.</p></div><div class="card"><div class="codehead"><h3>Descriptive statistics</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>print(df.describe())
+print(df.describe(include=&#x27;all&#x27;))</code></pre><p class="note">Summarizes numeric columns and, optionally, categorical columns.</p></div></section><section class="section" id="datetime"><h2>4. Work with date and time</h2><p class="lead">Time-series operations require correctly parsed timestamps and chronological ordering.</p><div class="card"><div class="codehead"><h3>Convert timestamp and set index</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>df[&#x27;date&#x27;] = pd.to_datetime(df[&#x27;date&#x27;])
+df = df.sort_values(&#x27;date&#x27;)
+df = df.set_index(&#x27;date&#x27;)
+print(df.head())</code></pre><p class="note">Replace date with the actual timestamp column.</p></div><div class="card"><div class="codehead"><h3>Select a date range</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>jan_data = df.loc[&#x27;2024-01&#x27;]
+week_data = df.loc[&#x27;2024-01-01&#x27;:&#x27;2024-01-07&#x27;]</code></pre><p class="note">Date slicing works after setting a DatetimeIndex.</p></div></section><section class="section" id="plot"><h2>5. Plot a time series</h2><p class="lead">Visualize the target variable before decomposition, smoothing, or forecasting.</p><div class="card"><div class="codehead"><h3>Basic time-series plot</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>df[&#x27;value&#x27;].plot(figsize=(10, 4), title=&#x27;Time Series&#x27;)
+plt.xlabel(&#x27;Date&#x27;)
+plt.ylabel(&#x27;Value&#x27;)
+plt.grid(True)
+plt.show()</code></pre><p class="note">Replace value with the actual target column.</p></div></section><section class="section" id="pandas"><h2>6. Pandas analysis patterns</h2><p class="lead">Reusable patterns for grouping, aggregation, and pivot tables.</p><div class="card"><div class="codehead"><h3>GroupBy and aggregation</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>summary = df.groupby(&#x27;department&#x27;).agg(
+    average_marks=(&#x27;marks&#x27;, &#x27;mean&#x27;),
+    average_attendance=(&#x27;attendance&#x27;, &#x27;mean&#x27;),
+    record_count=(&#x27;marks&#x27;, &#x27;count&#x27;)
+)
+print(summary)</code></pre><p class="note">GroupBy splits rows into groups; agg calculates summaries for each group.</p></div><div class="card"><div class="codehead"><h3>Pivot table</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>table = pd.pivot_table(
+    df, index=&#x27;department&#x27;, columns=&#x27;status&#x27;,
+    values=&#x27;record_id&#x27;, aggfunc=&#x27;count&#x27;, fill_value=0
+)
+print(table)</code></pre><p class="note">Change index, columns, values, and aggfunc to match the dataset.</p></div></section><section class="section" id="resample"><h2>7. Resample time-series observations</h2><p class="lead">Resampling changes time frequency. A DatetimeIndex is required.</p><div class="card"><div class="codehead"><h3>Hourly, daily, and weekly means</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>hourly = df[&#x27;demand&#x27;].resample(&#x27;h&#x27;).mean()
+daily = df[&#x27;demand&#x27;].resample(&#x27;D&#x27;).mean()
+weekly = df[&#x27;demand&#x27;].resample(&#x27;W&#x27;).mean()
+print(hourly.head())
+print(daily.head())
+print(weekly.head())</code></pre><p class="note">h = hour, D = day, W = week. Other aggregations include sum, min, max, and count.</p></div></section><section class="section" id="features"><h2>8. Create forecasting features</h2><p class="lead">Features must use only information available at prediction time.</p><div class="card"><div class="codehead"><h3>Calendar and lag features</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>df[&#x27;day&#x27;] = df.index.day
+df[&#x27;month&#x27;] = df.index.month
+df[&#x27;day_of_week&#x27;] = df.index.dayofweek
+df[&#x27;lag_1&#x27;] = df[&#x27;sales&#x27;].shift(1)
+df[&#x27;lag_7&#x27;] = df[&#x27;sales&#x27;].shift(7)</code></pre><p class="note">Lag 1 is the previous observation; lag 7 is seven observations earlier.</p></div><div class="card"><div class="codehead"><h3>Rolling-window feature</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>df[&#x27;rolling_mean_7&#x27;] = (
+    df[&#x27;sales&#x27;].shift(1).rolling(window=7).mean()
+)
+model_df = df.dropna()</code></pre><p class="note">shift(1) ensures the current target is not included in a past-only rolling feature.</p></div></section><section class="section" id="models"><h2>9. Train forecasting models</h2><p class="lead">Use chronological train-test splitting. Do not randomly shuffle time-series observations when evaluating future forecasts.</p><div class="card"><div class="codehead"><h3>Chronological split</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>split = int(0.8 * len(model_df))
+X_train, X_test = X.iloc[:split], X.iloc[split:]
+y_train, y_test = y.iloc[:split], y.iloc[split:]</code></pre><p class="note">X contains selected features and y contains the target.</p></div><div class="card"><div class="codehead"><h3>Linear Regression and Random Forest</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+
+linear_model = LinearRegression()
+forest_model = RandomForestRegressor(n_estimators=100, random_state=42)
+linear_model.fit(X_train, y_train)
+forest_model.fit(X_train, y_train)
+linear_pred = linear_model.predict(X_test)
+forest_pred = forest_model.predict(X_test)</code></pre><p class="note">Fit only on training data; compare predictions on the same test period.</p></div></section><section class="section" id="metrics"><h2>10. Evaluate regression forecasts</h2><p class="lead">Use multiple metrics because each describes a different aspect of prediction error.</p><div class="card"><div class="codehead"><h3>MAE, RMSE, MAPE, and R-squared</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>from sklearn.metrics import mean_absolute_error, mean_squared_error
+from sklearn.metrics import mean_absolute_percentage_error, r2_score
+
+mae = mean_absolute_error(y_test, y_pred)
+rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+mape = mean_absolute_percentage_error(y_test, y_pred) * 100
+r2 = r2_score(y_test, y_pred)
+print(mae, rmse, mape, r2)</code></pre><p class="note">MAE/RMSE/MAPE: lower is generally better. R²: higher is generally better. MAPE is unsuitable when actual values are zero or near zero.</p></div></section><section class="section" id="adf"><h2>11. Test stationarity with ADF</h2><p class="lead">The Augmented Dickey-Fuller test checks for evidence of a unit root.</p><div class="card"><div class="codehead"><h3>Run the ADF test</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>from statsmodels.tsa.stattools import adfuller
+series = df[&#x27;traffic_volume&#x27;].dropna()
+result = adfuller(series)
+print(&#x27;ADF statistic:&#x27;, result[0])
+print(&#x27;p-value:&#x27;, result[1])
+print(&#x27;Used lags:&#x27;, result[2])
+print(&#x27;Observations:&#x27;, result[3])
+print(&#x27;Critical values:&#x27;, result[4])</code></pre><p class="note">H0: the series has a unit root. If p-value < 0.05, reject H0 at the 5% significance level.</p></div></section><section class="section" id="ma"><h2>12. Moving-average smoothing</h2><p class="lead">Rolling means smooth local fluctuations. The window is the number of consecutive observations used.</p><div class="card"><div class="codehead"><h3>Calculate moving averages</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>df[&#x27;MA3&#x27;] = df[&#x27;sales&#x27;].rolling(window=3).mean()
+df[&#x27;MA7&#x27;] = df[&#x27;sales&#x27;].rolling(window=7).mean()
+df[&#x27;MA30&#x27;] = df[&#x27;sales&#x27;].rolling(window=30).mean()
+print(df.head(35))</code></pre><p class="note">The first window-1 rows are NaN because a full window is not yet available.</p></div><div class="card"><div class="codehead"><h3>Plot moving averages</h3><button class="copy" onclick="copyCode(this)">Copy code</button></div><pre><code>ax = df[[&#x27;sales&#x27;, &#x27;MA3&#x27;, &#x27;MA7&#x27;, &#x27;MA30&#x27;]].plot(figsize=(11, 5))
+ax.set_title(&#x27;Sales and Moving Averages&#x27;)
+ax.set_xlabel(&#x27;Date&#x27;)
+ax.set_ylabel(&#x27;Sales&#x27;)
+ax.grid(True)
+plt.show()</code></pre><p class="note">Short windows react faster; long windows smooth more but react more slowly.</p></div></section>
+<section class="section" id="quickcheck"><h2>Before you submit a practical</h2><div class="card"><ul><li>Did you inspect the dataset and confirm column names?</li><li>Did you convert timestamps to datetime before resampling?</li><li>Did you sort the time index chronologically?</li><li>Did you avoid future values in forecasting features?</li><li>Did you label plots and explain the output?</li><li>Did you interpret the ADF p-value at the stated significance level?</li></ul></div><div class="callout warning"><b>Important:</b> This is a general syntax and workflow guide, not a ready-made answer key. Dataset URLs, column names, target variables, and analysis choices must match the question.</div></section>
+</main><footer><div class="wrap"><b>TSAAF General Python Code Handbook</b><p>Companion reading resource for the six practical examination sets.</p></div></footer>
+<script>function copyCode(btn){const text=btn.parentElement.nextElementSibling.innerText;navigator.clipboard.writeText(text).then(function(){const old=btn.innerText;btn.innerText='Copied';setTimeout(function(){btn.innerText=old},1200)}).catch(function(){btn.innerText='Select code to copy'})}</script></body></html>

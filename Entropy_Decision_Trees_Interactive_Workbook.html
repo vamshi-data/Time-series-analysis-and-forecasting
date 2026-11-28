@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entropy & Decision Trees — Interactive Workbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #16241F;
+    --ink-soft: #1E2F28;
+    --ink-line: #33453D;
+    --chalk: #EDEADF;
+    --chalk-dim: #B9C4BC;
+    --paper: #EEF2ED;
+    --paper-raised: #FFFFFF;
+    --paper-line: #D3DBD1;
+    --yellow: #E8B93F;
+    --yellow-ink: #5C4506;
+    --teal: #3F8F72;
+    --teal-soft: #E4F2EC;
+    --rust: #B14E3A;
+    --rust-soft: #FBEAE5;
+    --text: #16241F;
+    --text-muted: #55645C;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --display: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--body);
+    color: var(--text);
+    background: var(--paper);
+    line-height: 1.55;
+  }
+  h1, h2, h3 { font-family: var(--display); margin: 0; letter-spacing: -0.01em; }
+  .band { padding: 64px 24px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  .wrap-wide { max-width: 1040px; margin: 0 auto; }
+
+  /* ---------- chalkboard band ---------- */
+  .chalk-band {
+    background: var(--ink);
+    color: var(--chalk);
+    background-image:
+      radial-gradient(circle at 18% 22%, rgba(237,234,223,0.035) 0, transparent 45%),
+      radial-gradient(circle at 82% 70%, rgba(237,234,223,0.03) 0, transparent 40%);
+  }
+  .chalk-band h2 { color: var(--chalk); }
+  .chalk-band .muted { color: var(--chalk-dim); }
+  .eq {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    color: var(--yellow);
+    background: rgba(232,185,63,0.08);
+    border: 1px solid rgba(232,185,63,0.28);
+    border-radius: 10px;
+    padding: 14px 20px;
+    display: inline-block;
+    margin: 6px 0;
+  }
+
+  /* ---------- worksheet / paper ---------- */
+  .paper-card {
+    background: var(--paper-raised);
+    border: 1px solid var(--paper-line);
+    border-radius: 14px;
+    padding: 28px 30px;
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  p { color: var(--text); }
+  .lede { color: var(--text-muted); font-size: 1.02rem; max-width: 62ch; }
+
+  /* ---------- hero ---------- */
+  .hero {
+    background: var(--ink);
+    color: var(--chalk);
+    padding: 72px 24px 56px;
+  }
+  .hero-inner { max-width: 980px; margin: 0 auto; }
+  .hero h1 { font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.06; max-width: 16ch; }
+  .hero .lede { color: var(--chalk-dim); font-size: 1.08rem; margin-top: 16px; max-width: 56ch; }
+
+  .curve-card {
+    margin-top: 40px;
+    background: var(--ink-soft);
+    border: 1px solid var(--ink-line);
+    border-radius: 16px;
+    padding: 28px 28px 20px;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 260px;
+    gap: 28px;
+    align-items: center;
+  }
+  @media (max-width: 720px) {
+    .curve-card { grid-template-columns: 1fr; }
+  }
+  #entropySvg { width: 100%; height: auto; touch-action: none; }
+  #entropySvg .axis { stroke: var(--ink-line); stroke-width: 1.5; }
+  #entropySvg .curve { fill: none; stroke: var(--chalk-dim); stroke-width: 2.5; }
+  #entropySvg .handle { fill: var(--yellow); cursor: grab; }
+  #entropySvg .handle:active { cursor: grabbing; }
+  #entropySvg .droplines { stroke: var(--yellow); stroke-width: 1.3; stroke-dasharray: 3 4; opacity: 0.75; }
+  #entropySvg text { fill: var(--chalk-dim); font-family: var(--mono); font-size: 11px; }
+
+  .readouts { display: flex; flex-direction: column; gap: 16px; }
+  .readout .label { font-family: var(--mono); font-size: 0.72rem; color: var(--chalk-dim); text-transform: none; }
+  .readout .value { font-family: var(--mono); font-size: 1.7rem; color: var(--yellow); font-weight: 600; }
+  .readout .sub { font-size: 0.82rem; color: var(--chalk-dim); margin-top: 2px; }
+
+  /* ---------- shared widgets ---------- */
+  table.data-tbl { border-collapse: collapse; font-family: var(--mono); font-size: 0.92rem; }
+  table.data-tbl th, table.data-tbl td { border: 1px solid var(--paper-line); padding: 7px 16px; text-align: center; }
+  table.data-tbl th { background: var(--ink); color: var(--chalk); font-weight: 500; }
+  table.data-tbl td.hl { background: var(--teal-soft); font-weight: 600; }
+
+  .btn {
+    font-family: var(--body); font-size: 0.95rem; font-weight: 600;
+    border: none; border-radius: 9px; padding: 11px 20px; cursor: pointer;
+    background: var(--ink); color: var(--chalk); transition: transform 0.12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+  .btn-yes { background: var(--teal); }
+  .btn-ghost {
+    font-family: var(--body); font-size: 0.88rem; font-weight: 600; color: var(--text-muted);
+    background: none; border: 1px solid var(--paper-line); border-radius: 8px; padding: 7px 14px; cursor: pointer;
+  }
+  .btn-ghost:hover { border-color: var(--text-muted); }
+  .feature-btn {
+    font-family: var(--mono); font-size: 1.1rem; font-weight: 600;
+    border: 2px solid var(--ink); border-radius: 10px; padding: 12px 26px;
+    background: var(--paper-raised); color: var(--ink); cursor: pointer;
+  }
+  .feature-btn:hover:not(:disabled) { background: var(--ink); color: var(--chalk); }
+  .feature-btn:disabled { opacity: 0.5; cursor: default; }
+  .feature-btn.correct { background: var(--teal); border-color: var(--teal); color: white; }
+  .feature-btn.wrong { background: var(--rust); border-color: var(--rust); color: white; }
+
+  .ig-bar-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+  .ig-bar-row .flabel { font-family: var(--mono); width: 18px; font-weight: 600; }
+  .ig-bar-track { flex: 1; background: var(--paper); border-radius: 6px; height: 20px; overflow: hidden; }
+  .ig-bar-fill { height: 100%; background: var(--chalk-dim); border-radius: 6px; }
+  .ig-bar-fill.best { background: var(--teal); }
+  .ig-bar-num { font-family: var(--mono); font-size: 0.85rem; width: 62px; text-align: right; }
+
+  .callout {
+    border-radius: 10px; padding: 14px 18px; font-size: 0.93rem; margin-top: 4px;
+  }
+  .callout.good { background: var(--teal-soft); color: #1F4D3D; }
+  .callout.info { background: #EAF1F8; color: #1F3864; }
+
+  /* ---------- tree builder ---------- */
+  .tb-level { display: flex; gap: 20px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
+  .tb-branch { display: flex; flex-direction: column; align-items: center; }
+  .tb-edge-label {
+    font-family: var(--mono); font-size: 0.82rem; color: var(--text-muted);
+    margin-bottom: 8px; background: var(--paper); padding: 2px 10px; border-radius: 6px;
+  }
+  .tb-node {
+    border-radius: 12px; padding: 16px 18px; min-width: 200px; text-align: center;
+  }
+  .tb-node.internal { background: #EAF1F8; border: 2px solid #2E75B6; }
+  .tb-node.leaf-pure { background: var(--teal-soft); border: 2px solid var(--teal); }
+  .tb-node.leaf-impure { background: var(--rust-soft); border: 2px solid var(--rust); }
+  .tb-node.empty { background: var(--paper); border: 1px dashed var(--paper-line); color: var(--text-muted); }
+  .tb-node .tb-title { font-family: var(--mono); font-weight: 700; font-size: 1.05rem; }
+  .tb-node .tb-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 3px; }
+  .tb-node .tb-ig { font-size: 0.76rem; color: var(--text-muted); margin-top: 6px; font-family: var(--mono); }
+
+  .tb-drop {
+    min-width: 200px; min-height: 88px; border-radius: 12px;
+    border: 2px dashed #9AA8A1; background: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px; transition: background 0.15s, border-color 0.15s;
+  }
+  .tb-drop.dragover { background: var(--teal-soft); border-color: var(--teal); }
+  .tb-drop .tb-hint { font-size: 0.76rem; color: var(--text-muted); }
+  .tb-tiles { display: flex; gap: 8px; }
+  .tb-tile {
+    font-family: var(--mono); font-weight: 700; font-size: 0.95rem;
+    width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; background: var(--ink); color: var(--chalk); cursor: grab;
+    user-select: none;
+  }
+  .tb-tile:active { cursor: grabbing; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="kicker" style="color:var(--chalk-dim)">INTERACTIVE WORKBOOK</div>
+    <h1>Entropy &amp; Decision Trees</h1>
+    <p class="lede">Drag, guess, and build your way through information gain — the same math that chooses a decision tree's root node. Start by dragging the marker below.</p>
+
+    <div class="curve-card">
+      <svg id="entropySvg" viewBox="0 0 560 300"></svg>
+      <div class="readouts">
+        <div class="readout">
+          <div class="label">P(class = I) = 1 &minus; P(class = II)</div>
+          <div class="value" id="pVal">0.50</div>
+        </div>
+        <div class="readout">
+          <div class="label">H(p) — entropy, in bits</div>
+          <div class="value" id="hVal">1.000</div>
+          <div class="sub" id="hNote">maximum uncertainty</div>
+        </div>
+        <div class="readout">
+          <div class="label">I(x) = &minus;log2 P(x) — surprisal of drawing class I</div>
+          <div class="value" id="iVal">1.000</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+
+<section class="band chalk-band">
+  <div class="wrap">
+    <div class="kicker">THE THREE FORMULAS</div>
+    <h2 style="font-size:1.5rem; margin-bottom:6px;">Everything below runs on these</h2>
+    <p class="muted" style="max-width:56ch; margin-top:8px;">No re-derivation here — just what each symbol means, so the interactive parts make sense as you go.</p>
+    <div style="display:flex; flex-direction:column; gap:16px; margin-top:22px;">
+      <div><span class="eq">H(S) = &minus;&Sigma; p_i log2(p_i)</span><div class="muted" style="margin-top:5px;">uncertainty in the dataset before asking anything</div></div>
+      <div><span class="eq">H(S|X) = &Sigma;ₓ P(x)&middot;H(S|X=x)</span><div class="muted" style="margin-top:5px;">uncertainty left after splitting on X</div></div>
+      <div><span class="eq">IG(X) = H(S) &minus; H(S|X)</span><div class="muted" style="margin-top:5px;">how much that split actually helped</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="guess-root">
+  <div class="wrap">
+    <div class="kicker">PRACTICE 1 / 3</div>
+    <h2>Guess the root</h2>
+    <p class="lede">Before you see any math — which feature do you think splits this data best?</p>
+
+    <div class="paper-card" style="margin-top:26px;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap;">
+        <div class="kicker" id="grDatasetLabel">DATASET A</div>
+        <button class="btn-ghost" id="grNextBtn">Try another dataset →</button>
+      </div>
+      <div id="grTableWrap" style="margin-top:14px;"></div>
+
+      <div style="margin-top:22px;">
+        <div class="kicker" style="margin-bottom:10px;">Your guess: which feature has the highest information gain?</div>
+        <div style="display:flex; gap:10px;" id="grButtons"></div>
+      </div>
+
+      <div id="grReveal" style="margin-top:22px; display:none;"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band chalk-band" id="practice">
+  <div class="wrap">
+    <div class="kicker">PRACTICE 2 / 3</div>
+    <h2>Roll a new dataset</h2>
+    <p class="muted" style="max-width:56ch; margin-top:8px;">Every click generates a fresh random table. Compute H(S) yourself, then pick the best feature to split on.</p>
+
+    <div class="paper-card" style="margin-top:26px; background:var(--ink-soft); border-color:var(--ink-line);">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap;">
+        <div class="kicker" style="color:var(--chalk-dim);">SCORE: <span id="prScore">0</span> / <span id="prTotal">0</span></div>
+        <button class="btn btn-yes" id="prNewBtn" style="color:var(--ink);">New dataset</button>
+      </div>
+
+      <div id="prTableWrap" style="margin-top:16px;"></div>
+
+      <div style="margin-top:20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+        <label class="muted" style="font-family:var(--mono); font-size:0.85rem;">H(S) =</label>
+        <input id="prHInput" type="number" step="0.001" placeholder="0.000"
+          style="font-family:var(--mono); font-size:1rem; width:110px; padding:8px 10px; border-radius:8px; border:1px solid var(--ink-line); background:var(--ink); color:var(--chalk);">
+        <button class="btn" id="prCheckHBtn">Check</button>
+        <span id="prHFeedback" class="muted" style="font-family:var(--mono); font-size:0.88rem;"></span>
+      </div>
+
+      <div style="margin-top:20px;">
+        <div class="kicker" style="color:var(--chalk-dim); margin-bottom:10px;">Best feature to split on?</div>
+        <div style="display:flex; gap:10px;" id="prButtons"></div>
+      </div>
+
+      <div id="prReveal" style="margin-top:18px; display:none;"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="tree-builder">
+  <div class="wrap-wide">
+    <div class="kicker">PRACTICE 3 / 3 — CAPSTONE</div>
+    <h2>Build your own tree</h2>
+    <p class="lede">Drag a feature tile into a slot to split that node. Keep going until every leaf is pure (or you run out of features).</p>
+
+    <div class="paper-card" style="margin-top:26px;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:12px;">
+        <div class="kicker">WORKING DATASET</div>
+        <button class="btn-ghost" id="tbResetBtn">Reset tree</button>
+      </div>
+      <div id="tbTableWrap" style="margin-top:12px;"></div>
+    </div>
+
+    <div id="tbTreeWrap" style="margin-top:28px;"></div>
+  </div>
+</section>
+
+<footer class="band chalk-band" style="padding-bottom:48px;">
+  <div class="wrap">
+    <div class="kicker">CHEAT SHEET</div>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+      <span class="eq" style="font-size:0.98rem;">I(x) = &minus;log2 P(x)</span>
+      <span class="eq" style="font-size:0.98rem;">H(S) = &minus;&Sigma; p_i log2(p_i)</span>
+      <span class="eq" style="font-size:0.98rem;">H(S|X) = &Sigma;ₓ P(x)&middot;H(S|X=x)</span>
+      <span class="eq" style="font-size:0.98rem;">IG(X) = H(S) &minus; H(S|X)</span>
+    </div>
+    <p class="muted" style="margin-top:28px; font-size:0.85rem;">Self-contained workbook — no login, no server, works offline once downloaded. Reload the page to reset every exercise.</p>
+  </div>
+</footer>
+
+<script>
+// ============== shared entropy math ==============
+function entropyOf(rows) {
+  if (!rows.length) return 0;
+  const counts = {};
+  rows.forEach(r => counts[r.C] = (counts[r.C] || 0) + 1);
+  const n = rows.length;
+  let H = 0;
+  Object.values(counts).forEach(c => { const p = c / n; H -= p * Math.log2(p); });
+  return H;
+}
+function splitStats(rows, feature) {
+  const g0 = rows.filter(r => r[feature] === 0);
+  const g1 = rows.filter(r => r[feature] === 1);
+  const H0 = entropyOf(g0), H1 = entropyOf(g1);
+  const n = rows.length;
+  const Hcond = n ? ((g0.length / n) * H0 + (g1.length / n) * H1) : 0;
+  const H = entropyOf(rows);
+  return { g0, g1, H0, H1, Hcond, H, IG: H - Hcond };
+}
+function majorityClass(rows) {
+  const counts = {};
+  rows.forEach(r => counts[r.C] = (counts[r.C] || 0) + 1);
+  let best = null, bestN = -1;
+  Object.entries(counts).forEach(([c, n]) => { if (n > bestN) { best = c; bestN = n; } });
+  return best;
+}
+function isPure(rows) { return new Set(rows.map(r => r.C)).size <= 1; }
+function binaryH(p) {
+  if (p <= 0 || p >= 1) return 0;
+  return -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
+}
+
+// ============== hero entropy explorer ==============
+(function () {
+  const svg = document.getElementById('entropySvg');
+  const W = 560, H = 300;
+  const padL = 44, padR = 16, padT = 16, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xOf = p => padL + p * plotW;
+  const yOf = h => padT + (1 - h) * plotH;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs) {
+    const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  // axes
+  svg.appendChild(el('line', { class: 'axis', x1: padL, y1: padT, x2: padL, y2: H - padB }));
+  svg.appendChild(el('line', { class: 'axis', x1: padL, y1: H - padB, x2: W - padR, y2: H - padB }));
+  [0, 0.5, 1].forEach(p => {
+    svg.appendChild(el('text', { x: xOf(p), y: H - padB + 18, 'text-anchor': 'middle' })).textContent = p.toFixed(1);
+    svg.appendChild(el('line', { class: 'axis', x1: xOf(p), y1: H - padB, x2: xOf(p), y2: H - padB + 5 }));
+  });
+  [0, 0.5, 1].forEach(h => {
+    const t = el('text', { x: padL - 10, y: yOf(h) + 4, 'text-anchor': 'end' });
+    t.textContent = h.toFixed(1);
+    svg.appendChild(t);
+  });
+
+  // curve
+  let d = '';
+  for (let i = 0; i <= 200; i++) {
+    const p = i / 200;
+    const h = binaryH(p);
+    d += (i === 0 ? 'M' : 'L') + xOf(p).toFixed(1) + ' ' + yOf(h).toFixed(1) + ' ';
+  }
+  svg.appendChild(el('path', { class: 'curve', d }));
+
+  const vline = el('line', { class: 'droplines' });
+  const hline = el('line', { class: 'droplines' });
+  svg.appendChild(vline);
+  svg.appendChild(hline);
+  const handle = el('circle', { class: 'handle', r: 8 });
+  svg.appendChild(handle);
+
+  const pValEl = document.getElementById('pVal');
+  const hValEl = document.getElementById('hVal');
+  const hNoteEl = document.getElementById('hNote');
+  const iValEl = document.getElementById('iVal');
+
+  function render(p) {
+    p = Math.min(1, Math.max(0, p));
+    const h = binaryH(p);
+    handle.setAttribute('cx', xOf(p));
+    handle.setAttribute('cy', yOf(h));
+    vline.setAttribute('x1', xOf(p)); vline.setAttribute('x2', xOf(p));
+    vline.setAttribute('y1', yOf(h)); vline.setAttribute('y2', H - padB);
+    hline.setAttribute('x1', padL); hline.setAttribute('x2', xOf(p));
+    hline.setAttribute('y1', yOf(h)); hline.setAttribute('y2', yOf(h));
+
+    pValEl.textContent = p.toFixed(2);
+    hValEl.textContent = h.toFixed(3);
+    iValEl.textContent = p > 0 ? (-Math.log2(p)).toFixed(3) : '∞';
+    hNoteEl.textContent = p === 0.5 ? 'maximum uncertainty' : (p < 0.02 || p > 0.98) ? 'almost no uncertainty' : '';
+  }
+  render(0.5);
+
+  let dragging = false;
+  function pFromEvent(evt) {
+    const rect = svg.getBoundingClientRect();
+    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    const x = (clientX - rect.left) * (W / rect.width);
+    return (x - padL) / plotW;
+  }
+  function start(evt) { dragging = true; render(pFromEvent(evt)); evt.preventDefault(); }
+  function move(evt) { if (dragging) { render(pFromEvent(evt)); evt.preventDefault(); } }
+  function end() { dragging = false; }
+
+  handle.addEventListener('mousedown', start);
+  svg.addEventListener('mousedown', start);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  svg.addEventListener('touchstart', start, { passive: false });
+  window.addEventListener('touchmove', move, { passive: false });
+  window.addEventListener('touchend', end);
+})();
+
+// ============== Guess the Root ==============
+(function () {
+  const datasets = [
+    { label: 'DATASET A', rows: [
+      { X:1,Y:1,Z:1,C:'I' },{ X:1,Y:1,Z:0,C:'I' },{ X:0,Y:0,Z:1,C:'II' },{ X:1,Y:0,Z:0,C:'II' } ] },
+    { label: 'DATASET B', rows: [
+      { X:1,Y:1,Z:1,C:'I' },{ X:0,Y:1,Z:1,C:'I' },{ X:1,Y:0,Z:0,C:'II' },{ X:0,Y:1,Z:0,C:'II' } ] },
+    { label: 'DATASET C', rows: [
+      { X:1,Y:0,Z:1,C:'I' },{ X:0,Y:1,Z:1,C:'II' },{ X:1,Y:1,Z:0,C:'II' },{ X:0,Y:0,Z:0,C:'I' },{ X:1,Y:1,Z:1,C:'I' } ] },
+  ];
+  let idx = 0;
+  const labelEl = document.getElementById('grDatasetLabel');
+  const tableWrap = document.getElementById('grTableWrap');
+  const buttonsEl = document.getElementById('grButtons');
+  const revealEl = document.getElementById('grReveal');
+
+  function renderTable(rows) {
+    let h = '<table class="data-tbl"><tr><th>X</th><th>Y</th><th>Z</th><th>Class</th></tr>';
+    rows.forEach(r => { h += `<tr><td>${r.X}</td><td>${r.Y}</td><td>${r.Z}</td><td>${r.C}</td></tr>`; });
+    h += '</table>';
+    tableWrap.innerHTML = h;
+  }
+
+  function renderButtons() {
+    buttonsEl.innerHTML = '';
+    ['X', 'Y', 'Z'].forEach(f => {
+      const b = document.createElement('button');
+      b.className = 'feature-btn';
+      b.textContent = f;
+      b.onclick = () => guess(f);
+      buttonsEl.appendChild(b);
+    });
+  }
+
+  function guess(chosen) {
+    const rows = datasets[idx].rows;
+    const stats = { X: splitStats(rows, 'X'), Y: splitStats(rows, 'Y'), Z: splitStats(rows, 'Z') };
+    const best = Object.keys(stats).reduce((a, b) => stats[a].IG >= stats[b].IG ? a : b);
+    const maxIG = Math.max(...Object.values(stats).map(s => s.IG));
+
+    [...buttonsEl.children].forEach(btn => {
+      btn.disabled = true;
+      const f = btn.textContent;
+      if (Math.abs(stats[f].IG - maxIG) < 1e-9) btn.classList.add('correct');
+      else if (f === chosen) btn.classList.add('wrong');
+    });
+
+    let bars = '';
+    ['X', 'Y', 'Z'].forEach(f => {
+      const isBest = Math.abs(stats[f].IG - maxIG) < 1e-9;
+      const pct = maxIG > 0 ? (stats[f].IG / maxIG) * 100 : 0;
+      bars += `<div class="ig-bar-row"><div class="flabel">${f}</div>
+        <div class="ig-bar-track"><div class="ig-bar-fill${isBest ? ' best' : ''}" style="width:${Math.max(pct,3)}%"></div></div>
+        <div class="ig-bar-num">${stats[f].IG.toFixed(3)}</div></div>`;
+    });
+
+    const correct = Math.abs(stats[chosen].IG - maxIG) < 1e-9;
+    const verdict = correct
+      ? `Right — <b>${chosen}</b> gives the most information gain.`
+      : `Not quite — <b>${chosen}</b> gave ${stats[chosen].IG.toFixed(3)} bits, but <b>${best}</b> gave ${maxIG.toFixed(3)} bits.`;
+
+    revealEl.style.display = 'block';
+    revealEl.innerHTML = `
+      <div class="callout ${correct ? 'good' : 'info'}">${verdict}</div>
+      <div style="margin-top:16px;">${bars}</div>
+      <p class="lede" style="margin-top:10px; font-size:0.92rem;">
+        H(S) = ${stats.X.H.toFixed(3)} bits before any split. Splitting on <b>${best}</b> leaves branches with entropy
+        ${stats[best].H0.toFixed(3)} and ${stats[best].H1.toFixed(3)} — the largest average drop from H(S) among X, Y, Z.
+      </p>`;
+  }
+
+  function load(i) {
+    idx = i;
+    labelEl.textContent = datasets[i].label;
+    renderTable(datasets[i].rows);
+    renderButtons();
+    revealEl.style.display = 'none';
+  }
+  document.getElementById('grNextBtn').onclick = () => load((idx + 1) % datasets.length);
+  load(0);
+})();
+
+// ============== Practice Problems (randomized) ==============
+(function () {
+  let rows = [];
+  let score = 0, total = 0;
+  let hChecked = false, featureChecked = false;
+  let hOk = false, featureOk = false;
+
+  const tableWrap = document.getElementById('prTableWrap');
+  const hInput = document.getElementById('prHInput');
+  const hFeedback = document.getElementById('prHFeedback');
+  const buttonsEl = document.getElementById('prButtons');
+  const revealEl = document.getElementById('prReveal');
+  const scoreEl = document.getElementById('prScore');
+  const totalEl = document.getElementById('prTotal');
+
+  function randomRows() {
+    const n = 4 + Math.floor(Math.random() * 2); // 4 or 5 rows
+    const classes = ['I', 'II'];
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push({
+        X: Math.random() < 0.5 ? 0 : 1,
+        Y: Math.random() < 0.5 ? 0 : 1,
+        Z: Math.random() < 0.5 ? 0 : 1,
+        C: classes[Math.random() < 0.5 ? 0 : 1],
+      });
+    }
+    return out;
+  }
+
+  function renderTable() {
+    let h = '<table class="data-tbl" style="--tbl:1;"><tr><th>X</th><th>Y</th><th>Z</th><th>Class</th></tr>';
+    rows.forEach(r => { h += `<tr><td>${r.X}</td><td>${r.Y}</td><td>${r.Z}</td><td>${r.C}</td></tr>`; });
+    h += '</table>';
+    tableWrap.innerHTML = h;
+  }
+
+  function renderButtons() {
+    buttonsEl.innerHTML = '';
+    ['X', 'Y', 'Z'].forEach(f => {
+      const b = document.createElement('button');
+      b.className = 'feature-btn';
+      b.textContent = f;
+      b.onclick = () => checkFeature(f);
+      buttonsEl.appendChild(b);
+    });
+  }
+
+  function maybeScore() {
+    // tally once, only when both parts of this round are answered
+    if (hChecked && featureChecked) {
+      total++;
+      if (hOk && featureOk) score++;
+      totalEl.textContent = total;
+      scoreEl.textContent = score;
+    }
+  }
+
+  function checkH() {
+    if (hChecked) return;
+    const trueH = entropyOf(rows);
+    const guess = parseFloat(hInput.value);
+    hOk = !isNaN(guess) && Math.abs(guess - trueH) < 0.02;
+    hFeedback.textContent = hOk
+      ? `correct — H(S) = ${trueH.toFixed(3)}`
+      : `H(S) = ${trueH.toFixed(3)} (you said ${isNaN(guess) ? '—' : guess})`;
+    hFeedback.style.color = hOk ? 'var(--teal)' : 'var(--rust)';
+    hChecked = true;
+    maybeScore();
+  }
+
+  function checkFeature(chosen) {
+    if (featureChecked) return;
+    const stats = { X: splitStats(rows, 'X'), Y: splitStats(rows, 'Y'), Z: splitStats(rows, 'Z') };
+    const maxIG = Math.max(...Object.values(stats).map(s => s.IG));
+    featureOk = Math.abs(stats[chosen].IG - maxIG) < 1e-9;
+    featureChecked = true;
+
+    [...buttonsEl.children].forEach(btn => {
+      btn.disabled = true;
+      const f = btn.textContent;
+      if (Math.abs(stats[f].IG - maxIG) < 1e-9) btn.classList.add('correct');
+      else if (f === chosen) btn.classList.add('wrong');
+    });
+
+    revealEl.style.display = 'block';
+    revealEl.innerHTML = `<div class="callout" style="background:${featureOk ? 'rgba(63,143,114,0.18)' : 'rgba(232,185,63,0.12)'}; color:var(--chalk);">
+      IG(X)=${stats.X.IG.toFixed(3)}  IG(Y)=${stats.Y.IG.toFixed(3)}  IG(Z)=${stats.Z.IG.toFixed(3)}
+    </div>`;
+    maybeScore();
+  }
+
+  function newRound() {
+    rows = randomRows();
+    hChecked = false; featureChecked = false; hOk = false; featureOk = false;
+    hInput.value = ''; hFeedback.textContent = '';
+    renderTable();
+    renderButtons();
+    revealEl.style.display = 'none';
+  }
+
+  document.getElementById('prCheckHBtn').onclick = checkH;
+  document.getElementById('prNewBtn').onclick = newRound;
+  newRound();
+})();
+
+// ============== Tree Builder (drag and drop) ==============
+(function () {
+  const FULL_DATA = [
+    { X: 1, Y: 1, Z: 1, C: 'I' },
+    { X: 1, Y: 1, Z: 0, C: 'I' },
+    { X: 0, Y: 0, Z: 1, C: 'II' },
+    { X: 1, Y: 0, Z: 0, C: 'II' },
+    { X: 0, Y: 0, Z: 0, C: 'I' },
+  ];
+  const treeWrap = document.getElementById('tbTreeWrap');
+  const tableWrap = document.getElementById('tbTableWrap');
+
+  function renderTable() {
+    let h = '<table class="data-tbl"><tr><th>X</th><th>Y</th><th>Z</th><th>Class</th></tr>';
+    FULL_DATA.forEach(r => { h += `<tr><td>${r.X}</td><td>${r.Y}</td><td>${r.Z}</td><td>${r.C}</td></tr>`; });
+    h += '</table>';
+    tableWrap.innerHTML = h;
+  }
+
+  function makeTile(feature) {
+    const t = document.createElement('div');
+    t.className = 'tb-tile';
+    t.textContent = feature;
+    t.draggable = true;
+    t.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', feature);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    return t;
+  }
+
+  function renderNode(parentEl, rows, usedFeatures, edgeLabel) {
+    const branch = document.createElement('div');
+    branch.className = 'tb-branch';
+    if (edgeLabel) {
+      const lbl = document.createElement('div');
+      lbl.className = 'tb-edge-label';
+      lbl.textContent = edgeLabel;
+      branch.appendChild(lbl);
+    }
+
+    if (rows.length === 0) {
+      const node = document.createElement('div');
+      node.className = 'tb-node empty';
+      node.innerHTML = `<div class="tb-title">—</div><div class="tb-sub">no data reaches this branch</div>`;
+      branch.appendChild(node);
+      parentEl.appendChild(branch);
+      return;
+    }
+
+    const pure = isPure(rows);
+    const outOfFeatures = usedFeatures.length >= 3;
+
+    if (pure || outOfFeatures) {
+      const cls = pure ? 'leaf-pure' : 'leaf-impure';
+      const maj = majorityClass(rows);
+      const H = entropyOf(rows);
+      const node = document.createElement('div');
+      node.className = 'tb-node ' + cls;
+      node.innerHTML = `<div class="tb-title">Class ${maj}</div>
+        <div class="tb-sub">${pure ? 'pure' : 'mixed — out of features'} &middot; H = ${H.toFixed(3)} &middot; ${rows.length} sample${rows.length===1?'':'s'}</div>`;
+      branch.appendChild(node);
+      parentEl.appendChild(branch);
+      return;
+    }
+
+    // needs a split: render drop zone
+    const remaining = ['X', 'Y', 'Z'].filter(f => !usedFeatures.includes(f));
+    const drop = document.createElement('div');
+    drop.className = 'tb-drop';
+    const H = entropyOf(rows);
+    const hint = document.createElement('div');
+    hint.className = 'tb-hint';
+    hint.innerHTML = `H = ${H.toFixed(3)} &middot; ${rows.length} samples<br>drag or tap a feature`;
+    const tiles = document.createElement('div');
+    tiles.className = 'tb-tiles';
+    remaining.forEach(f => {
+      const tile = makeTile(f);
+      tile.addEventListener('click', () => chooseFeature(f));
+      tiles.appendChild(tile);
+    });
+    drop.appendChild(hint);
+    drop.appendChild(tiles);
+
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault();
+      drop.classList.remove('dragover');
+      const feature = e.dataTransfer.getData('text/plain');
+      if (!remaining.includes(feature)) return;
+      chooseFeature(feature);
+    });
+
+    branch.appendChild(drop);
+    parentEl.appendChild(branch);
+
+    function chooseFeature(feature) {
+      const stats = splitStats(rows, feature);
+      const allStats = {};
+      remaining.forEach(f => allStats[f] = splitStats(rows, f).IG);
+      const maxIG = Math.max(...Object.values(allStats));
+      const tiedFeatures = remaining.filter(f => Math.abs(allStats[f] - maxIG) < 1e-9);
+      const isBest = Math.abs(allStats[feature] - maxIG) < 1e-9;
+      const tie = tiedFeatures.length > 1;
+
+      const node = document.createElement('div');
+      node.className = 'tb-node internal';
+      const igLine = remaining.map(f => `IG(${f})=${allStats[f].toFixed(3)}`).join('  ');
+      let verdict;
+      if (isBest && tie) verdict = `<div class="tb-ig" style="color:var(--teal); font-weight:600;">tied for best (with ${tiedFeatures.filter(f=>f!==feature).join(', ')}) ✓</div>`;
+      else if (isBest) verdict = `<div class="tb-ig" style="color:var(--teal); font-weight:600;">best choice here ✓</div>`;
+      else verdict = `<div class="tb-ig" style="color:var(--rust);">best would have been ${tiedFeatures.join('/')} (IG=${maxIG.toFixed(3)})</div>`;
+      node.innerHTML = `<div class="tb-title">${feature}</div>
+        <div class="tb-sub">H = ${H.toFixed(3)} &rarr; H|${feature} = ${stats.Hcond.toFixed(3)}</div>
+        <div class="tb-ig">${igLine}</div>
+        ${verdict}`;
+      branch.replaceChild(node, drop);
+
+      const level = document.createElement('div');
+      level.className = 'tb-level';
+      branch.appendChild(level);
+
+      renderNode(level, stats.g1, [...usedFeatures, feature], `${feature} = 1`);
+      renderNode(level, stats.g0, [...usedFeatures, feature], `${feature} = 0`);
+    }
+  }
+
+  function buildRoot() {
+    treeWrap.innerHTML = '';
+    const level = document.createElement('div');
+    level.className = 'tb-level';
+    treeWrap.appendChild(level);
+    renderNode(level, FULL_DATA, [], null);
+  }
+
+  document.getElementById('tbResetBtn').onclick = buildRoot;
+  renderTable();
+  buildRoot();
+})();
+</script>
+</body>
+</html>
